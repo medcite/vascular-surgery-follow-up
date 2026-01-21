@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>血管外科身心健康评估系统</title>
-    <script src="https://cdn.jsdelivr.net/npm/bmob.js-sdk-v4@4.0.0/dist/Bmob-4.0.0.min.js"></script>
+    <script src="https://code.bdstatic.com/npm/bmob.js-sdk-v4@4.0.0/dist/Bmob-4.0.0.min.js"></script>
     <style>
         :root {
             --primary-color: #0056b3; 
@@ -161,7 +161,11 @@
     </div>
 
     <button id="submit-btn" class="submit-btn" onclick="submitData()">提交评估</button>
-    <p id="status-msg" style="text-align: center; color: #e74c3c; font-size: 12px; margin-top: 15px; font-weight: bold;"></p>
+    
+    <div style="margin-top: 15px; text-align: center;">
+        <p id="status-msg" style="color: #666; font-size: 12px;"></p>
+        <button onclick="testConnection()" style="background:none; border:none; color:#ccc; font-size:10px; cursor:pointer;">(测试连接)</button>
+    </div>
 </div>
 
 <div class="container" id="result-section">
@@ -186,15 +190,11 @@
 
 <script>
     // ==========================================
-    // ⚠️ 数据库配置区域
+    // ⚠️ 数据库配置区域 (最后一次填写)
     // ==========================================
     
-    // 1. Secret Key (Bmob后台复制的那串长的)
-    const SECRET_KEY = "6b0b4b7f90b157fe"; 
-    
-    // 2. API 安全码 (你自己手动设置的那个，比如 MyTest2024)
-    // 千万不要填 Application ID !!!
-    const API_KEY    = "howstheweathertd";
+    const SECRET_KEY = "在这里粘贴你的 Secret Key"; 
+    const API_KEY    = "在这里粘贴你的 API 安全码"; // 是你自己设置的那个，不是Application ID
 
     // ==========================================
 
@@ -249,20 +249,32 @@
     let isBmobReady = false;
     const statusMsg = document.getElementById('status-msg');
 
+    // 初始化 Bmob
     if(typeof Bmob === 'undefined') {
-        statusMsg.innerText = "❌ 错误：Bmob SDK 加载失败，请检查网络";
-    } else if(SECRET_KEY === "" || API_KEY === "") {
-        statusMsg.innerText = "⚠️ 提示：数据库 Key 未填，当前为【演示模式】(不保存数据)";
+        statusMsg.innerText = "❌ 严重错误：网络屏蔽了 Bmob 组件，请切换 4G/5G 网络尝试";
+        statusMsg.style.color = "red";
     } else {
         try {
-            // 初始化
-            Bmob.initialize(SECRET_KEY, API_KEY);
-            isBmobReady = true;
-            console.log("SDK Init Success");
+            if(SECRET_KEY.length > 5 && API_KEY.length > 1) {
+                Bmob.initialize(SECRET_KEY, API_KEY);
+                isBmobReady = true;
+                statusMsg.innerText = "✅ 系统准备就绪";
+                statusMsg.style.color = "#2ecc71";
+            } else {
+                statusMsg.innerText = "⚠️ 提示：请在代码中填写 Key 才能保存数据";
+            }
         } catch(e) {
             console.error(e);
             statusMsg.innerText = "❌ 初始化报错: " + e.message;
         }
+    }
+
+    // 手动测试连接按钮
+    function testConnection() {
+        if(!isBmobReady) { alert("Bmob 未初始化，请检查网络或Key"); return; }
+        const query = Bmob.Query('VascularPHQ');
+        query.find().then(res => { alert("连接成功！当前已有 " + res.length + " 条数据。"); })
+        .catch(err => { alert("连接失败: " + JSON.stringify(err)); });
     }
 
     function getRadioValue(name) {
@@ -305,7 +317,7 @@
 
         // 如果数据库没准备好
         if(!isBmobReady) {
-            alert("当前处于演示模式（或数据库连接失败），结果仅在本地显示。");
+            alert("警告：数据库连接异常，结果仅本地显示，未保存到后台！");
             showResultPage(name, totalScore, level, interpret);
             return;
         }
@@ -330,12 +342,12 @@
             showResultPage(name, totalScore, level, interpret);
         }).catch(err => {
             console.error("上传失败", err);
-            // 这里会弹出具体的错误信息
-            let errMsg = "未知错误";
-            if(err.code === 1001) errMsg = "域名被拦截，请配置白名单";
-            if(err.code === 401 || err.code === 404) errMsg = "Key填写错误或不匹配";
+            // 详细错误提示
+            let errMsg = "网络错误";
+            if(err.code === 1001) errMsg = "域名未加白名单(请去后台加 *)";
+            if(err.code === 401 || err.code === 404) errMsg = "Key填写错误";
             
-            alert(`数据保存失败 (错误代码: ${err.code} - ${errMsg})。\n但您的评估结果如下：`);
+            alert(`上传失败 (${errMsg})。但您的结果如下：`);
             showResultPage(name, totalScore, level, interpret);
         });
     }
@@ -361,4 +373,3 @@
 
 </body>
 </html>
-
